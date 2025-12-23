@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Deploy EasyPanel - Punto Tecnowork</title>
+    <!-- Librerías externas para manejar ZIP y descargas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { margin: 0; color: var(--primary); }
+        p { color: #6b7280; }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border);
+        }
+
+        .step-number {
+            background: var(--primary);
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        h2 { margin-top: 0; font-size: 1.25rem; display: flex; align-items: center; }
+
+        /* Form Elements */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
+        
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-family: monospace;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        textarea { resize: vertical; min-height: 80px; background: #f9fafb; }
+
+        /* Folder Upload Button Styling */
+        .file-upload-wrapper {
+            position: relative;
+            width: 100%;
+            height: 120px;
+            border: 2px dashed var(--primary);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+            text-align: center;
+            padding: 10px;
+        }
+
+        .file-upload-wrapper:hover { background: #eff6ff; }
+        .file-upload-wrapper input {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .icon-upload { font-size: 2rem; color: var(--primary); margin-bottom: 8px; }
+
+        /* Buttons */
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.2s;
+        }
+        .btn:hover { background-color: var(--primary-dark); }
+        .btn:disabled { background-color: #9ca3af; cursor: not-allowed; }
+        
+        .btn-copy {
+            background-color: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            width: auto;
+            margin-top: 5px;
+        }
+
+        /* Status Messages */
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .status.success { background: #d1fae5; color: #065f46; display: block; border: 1px solid #a7f3d0; }
+        .status.error { background: #fee2e2; color: #991b1b; display: block; border: 1px solid #fecaca; }
+
+        .loading { display: none; text-align: center; margin-top: 20px; }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .download-section {
+            display: none;
+            background: #ecfdf5;
+            border: 1px solid #10b981;
+        }
+        .download-section h3 { margin-top: 0; color: #047857; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Punto Tecnowork - EasyPanel Deploy</h1>
+        <p>Generador de ZIP y configuración automática</p>
+    </header>
+
+    <!-- PASO 1: Subir Carpeta -->
+    <div class="card">
+        <h2><span class="step-number">1</span> Seleccionar Carpeta del Proyecto</h2>
+        <p style="font-size: 0.9rem; margin-bottom: 10px;">
+            Selecciona la carpeta raíz de tu proyecto. Se excluirán automáticamente: <code>node_modules</code>, <code>supabase</code>, <code>.git</code>, <code>dist</code>.
+        </p>
+        <div class="file-upload-wrapper">
+            <div class="icon-upload">📁</div>
+            <span id="folderLabel">Haz clic para seleccionar la carpeta del proyecto</span>
+            <!-- webkitdirectory permite seleccionar carpetas enteras -->
+            <input type="file" id="folderInput" webkitdirectory directory multiple>
+        </div>
+        <div id="fileStatus" class="status"></div>
+    </div>
+
+    <!-- PASO 2: Configuración -->
+    <div class="card">
+        <h2><span class="step-number">2</span> Variables de Entorno (Supabase)</h2>
+        <div class="form-group">
+            <label for="supaUrl">VITE_SUPABASE_URL</label>
+            <input type="text" id="supaUrl" placeholder="https://wmtgsjmjzhzlkctzvwxc.supabase.co">
+        </div>
+        <div class="form-group">
+            <label for="supaKey">VITE_SUPABASE_ANON_KEY</label>
+            <textarea id="supaKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+        </div>
+    </div>
+
+    <!-- ACCIÓN: Generar -->
+    <div class="card">
+        <button id="generateBtn" class="btn">Generar ZIP Desplegable</button>
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Procesando archivos y generando ZIP...</p>
+        </div>
+    </div>
+
+    <!-- RESULTADOS -->
+    <div id="resultSection" class="card download-section">
+        <h3>¡Éxito! Tu deploy está listo.</h3>
+        
+        <div class="form-group">
+            <label>1. Descargar ZIP</label>
+            <p style="font-size: 0.85rem; color: #666; margin-bottom: 5px;">
+                Este ZIP ya tiene el <code>package.json</code> corregido y excluye las carpetas innecesarias.
+            </p>
+            <a id="downloadLink" href="#" class="btn" style="display: inline-block; text-decoration: none; text-align: center;">⬇️ Descargar Punto-Tecnowork-Deploy.zip</a>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid rgba(0,0,0,0.1); margin: 20px 0;">
+
+        <div class="form-group">
+            <label>2. Copiar Variables para EasyPanel</label>
+            <p style="font-size: 0.85rem; color: #666;">
+                Copia esto en la pestaña <strong>Environment</strong> de EasyPanel y activa "Create .env file".
+            </p>
+            <textarea id="outputEnv" readonly></textarea>
+            <button class="btn btn-copy" onclick="copyToClipboard()">📋 Copiar al portapapeles</button>
+        </div>
+
+        <div class="form-group" style="background: rgba(255,255,255,0.5); padding: 10px; border-radius: 6px;">
+            <label>3. Configuración Rápida de Build</label>
+            <p style="font-size: 0.85rem;">
+                En EasyPanel, pestaña <strong>Build</strong> → Nixpacks:
+            </p>
+            <code style="display: block; background: #eee; padding: 5px; border-radius: 4px; font-size: 0.8rem;">
+                Install: npm install<br>
+                Build: npm run build<br>
+                Start: serve dist -l 8000
+            </code>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Elementos del DOM
+    const folderInput = document.getElementById('folderInput');
+    const folderLabel = document.getElementById('folderLabel');
+    const fileStatus = document.getElementById('fileStatus');
+    const generateBtn = document.getElementById('generateBtn');
+    const loading = document.getElementById('loading');
+    const resultSection = document.getElementById('resultSection');
+    const downloadLink = document.getElementById('downloadLink');
+    const outputEnv = document.getElementById('outputEnv');
+    const supaUrlInput = document.getElementById('supaUrl');
+    const supaKeyInput = document.getElementById('supaKey');
+
+    let selectedFiles = [];
+    let rootFolderName = "";
+
+    // Manejar selección de carpeta
+    folderInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+
+        selectedFiles = files;
+        
+        // Obtener el nombre de la carpeta raíz de la primera ruta relativa
+        // webkitRelativePath: "MiProyecto/src/index.js"
+        if (files[0].webkitRelativePath) {
+            const pathParts = files[0].webkitRelativePath.split('/');
+            rootFolderName = pathParts[0];
+            folderLabel.textContent = `Carpeta seleccionada: "${rootFolderName}" (${files.length} archivos)`;
+            fileStatus.className = 'status success';
+            fileStatus.textContent = 'Carpeta cargada correctamente. Listo para procesar.';
+        } else {
+            fileStatus.className = 'status error';
+            fileStatus.textContent = 'Error al leer la estructura de carpetas. Intenta usar Chrome o Edge.';
+        }
+    });
+
+    // Lógica principal de generación
+    generateBtn.addEventListener('click', async () => {
+        if (selectedFiles.length === 0) {
+            alert('Por favor, selecciona la carpeta del proyecto primero.');
+            return;
+        }
+
+        loading.style.display = 'block';
+        resultSection.style.display = 'none';
+        generateBtn.disabled = true;
+
+        try {
+            const zip = new JSZip();
+            let packageJsonContent = null;
+            let processedCount = 0;
+
+            // 1. Procesar archivos y filtrar
+            for (const file of selectedFiles) {
+                // Limpiar ruta: "Proyecto/src/app.js" -> "src/app.js"
+                // Quitamos el primer segmento (nombre de la carpeta raíz)
+                const relativePath = file.webkitRelativePath.substring(rootFolderName.length + 1);
+
+                // Exclusiones
+                const lowerPath = relativePath.toLowerCase();
+                if (relativePath.startsWith('node_modules/') || 
+                    relativePath.startsWith('supabase/') || 
+                    relativePath.startsWith('.git/') ||
+                    relativePath.startsWith('dist/') ||
+                    relativePath.startsWith('.next/') || 
+                    lowerPath.endsWith('.lock') ||
+                    relativePath === '') {
+                    continue;
+                }
+
+                // Caso especial: package.json (leer y modificar)
+                if (relativePath === 'package.json') {
+                    packageJsonContent = await readFileAsText(file);
+                } else {
+                    // Agregar archivo normal al ZIP
+                    zip.file(relativePath, file);
+                }
+                processedCount++;
+            }
+
+            if (!packageJsonContent) {
+                throw new Error("No se encontró package.json en la raíz del proyecto.");
+            }
+
+            // 2. Modificar package.json según el manual
+            const pkg = JSON.parse(packageJsonContent);
+            
+            // Asegurar dependencias
+            if (!pkg.dependencies) pkg.dependencies = {};
+            pkg.dependencies.serve = "^14.2.4"; // Versión del manual
+
+            // Asegurar scripts
+            if (!pkg.scripts) pkg.scripts = {};
+            pkg.scripts.start = "serve dist"; // Script del manual
+
+            // Guardar package.json modificado en el ZIP
+            zip.file("package.json", JSON.stringify(pkg, null, 2));
+
+            console.log(`Procesados ${processedCount} archivos. package.json modificado.`);
+
+            // 3. Generar ZIP Blob
+            const content = await zip.generateAsync({ type: "blob" });
+            
+            // 4. Preparar descarga
+            const zipName = "Punto-Tecnowork-Deploy.zip";
+            saveAs(content, zipName);
+            
+            // Configurar link de descarga por si falla saveAs
+            downloadLink.href = URL.createObjectURL(content);
+            downloadLink.download = zipName;
+
+            // 5. Preparar variables de entorno
+            const urlVal = supaUrlInput.value.trim();
+            const keyVal = supaKeyInput.value.trim();
+            
+            let envText = "";
+            if (urlVal && keyVal) {
+                envText = `VITE_SUPABASE_URL=${urlVal}\nVITE_SUPABASE_ANON_KEY=${keyVal}`;
+            } else {
+                envText = "VITE_SUPABASE_URL=https://wmtgsjmjzhzlkctzvwxc.supabase.co\nVITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... (Ingresa tus claves arriba y regenera)";
+            }
+            outputEnv.value = envText;
+
+            // Mostrar resultados
+            loading.style.display = 'none';
+            resultSection.style.display = 'block';
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+
+        } catch (err) {
+            console.error(err);
+            alert('Ocurrió un error: ' + err.message);
+            loading.style.display = 'none';
+        } finally {
+            generateBtn.disabled = false;
+        }
+    });
+
+    // Helper: Leer archivo como texto
+    function readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(e);
+            reader.readAsText(file);
+        });
+    }
+
+    // Helper: Copiar al portapapeles
+    window.copyToClipboard = function() {
+        outputEnv.select();
+        document.execCommand('copy');
+        const btn = document.querySelector('.btn-copy');
+        const originalText = btn.textContent;
+        btn.textContent = '✅ Copiado';
+        setTimeout(() => btn.textContent = originalText, 2000);
+    }
+</script>
+
+</body>
+</html>
